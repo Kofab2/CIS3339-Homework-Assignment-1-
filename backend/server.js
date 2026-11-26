@@ -1,103 +1,53 @@
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const express = require('express');
 const cors = require('cors');
-const fs = require('fs');
-const path = require('path');
+const mongoose = require('mongoose');
+const models = require('./models');
+const routes = require('./routes');
+
+const PORT = process.env.PORT || 3000;
+const MONGODB_URI = process.env.MONGODB_URI;
+const DIST = path.join(__dirname, '..', 'frontend', 'dist');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use('/api', routes);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint not found' }));
 
-const DATA_FILE = path.join(__dirname, 'students.json');
+app.use(express.static(DIST));
+// SPA fallback so refreshing /courses etc. returns the Vue app, not a 404
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  res.sendFile(path.join(DIST, 'index.html'), (err) => err && res.status(404).send('Frontend not built. Run "npm run build".'));
+});
 
-async function loadStudents() {
-    try {
-        const data = await fs.promises.readFile(DATA_FILE, 'utf8');
-        return JSON.parse(data);
-    } catch (error) {
-        if (error.code === 'ENOENT') {
-            return [];
-        }
-        console.error('Error reading students file:', error);
-        return [];
-    }
+app.use((err, req, res, next) => {
+  if (err.code === 11000) {
+    const field = Object.keys(err.keyPattern || {});
+    const msg = field.includes('student') ? 'That student is already enrolled in this course'
+      : field.includes('studentId') ? 'A student with that ID already exists'
+      : field.includes('courseId') ? 'A course with that ID already exists' : 'Duplicate record';
+    return res.status(409).json({ error: msg });
+  }
+  if (err.name === 'ValidationError') {
+    return res.status(400).json({ error: Object.values(err.errors).map((e) => e.message).join('. ') });
+  }
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON body' });
+  if (err.status) return res.status(err.status).json({ error: err.message });
+  console.error(err);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
+async function start() {
+  if (!MONGODB_URI) throw new Error('MONGODB_URI is not set in .env');
+  await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  // Creates collections and unique indexes automatically on an empty database
+  await Promise.all(Object.values(models).map((m) => m.init()));
+  app.listen(PORT, () => console.log(`Server running at http://localhost:${PORT}`));
 }
-
-async function saveStudents(students) {
-    try {
-        await fs.promises.writeFile(DATA_FILE, JSON.stringify(students, null, 2), 'utf8');
-    } catch (error) {
-        console.error('Error writing students file:', error);
-        throw error;
-    }
-}
-
-// Endpoint to search for a student by name
-app.post('/find-student', async (req, res) => {
-    try {
-        const { name } = req.body;
-        if (!name) {
-            return res.status(400).send({ error: 'Student name is required' });
-        }
-
-        const students = await loadStudents();
-        const student = students.find((item) => item.name === name);
-        if (!student) {
-            return res.status(404).send({ error: 'Student not found' });
-        }
-
-        res.send(student);
-    } catch (error) {
-        console.error('Error finding student:', error);
-        res.status(500).send({ error: 'Internal server error' });
-    }
-});
-
-// Endpoint to save a student
-app.post('/add-student', async (req, res) => {
-    try {
-        const { name, id, phone, zip } = req.body;
-        if (!name || !id || !phone || !zip) {
-            return res.status(400).send({ error: 'All fields (name, id, phone, zip) are required' });
-        }
-
-        const students = await loadStudents();
-        const newStudent = { name, id, phone, zip };
-        students.push(newStudent);
-        await saveStudents(students);
-
-        res.status(201).send({ message: 'Student added successfully', student: newStudent });
-    } catch (error) {
-        console.error('Error adding student:', error);
-        res.status(500).send({ error: 'Internal server error' });
-    }
-});
-
-// Endpoint to delete a student by name
-app.post('/delete-student', async (req, res) => {
-    try {
-        const { name } = req.body;
-        if (!name) {
-            return res.status(400).send({ error: 'Student name is required' });
-        }
-
-        const students = await loadStudents();
-        const index = students.findIndex((item) => item.name === name);
-        if (index === -1) {
-            return res.status(404).send({ error: 'Student not found' });
-        }
-
-        const deletedStudent = students.splice(index, 1)[0];
-        await saveStudents(students);
-
-        res.send({ message: 'Student deleted successfully', student: deletedStudent });
-    } catch (error) {
-        console.error('Error deleting student:', error);
-        res.status(500).send({ error: 'Internal server error' });
-    }
-});
-
-// Start the server
-const PORT = 3000;
-app.listen(PORT, () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
+start().catch((err) => {
+  console.error(`Could not start: ${err.message}\nIs MongoDB running and is MONGODB_URI correct?`);
+  process.exit(1);
 });

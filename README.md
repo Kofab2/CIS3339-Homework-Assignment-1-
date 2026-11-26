@@ -32,4 +32,3 @@ Run `npm start` in one terminal and `npm run dev:frontend` in another, then open
 ## API
 `GET/POST /api/students`, `DELETE /api/students/:studentId`, `GET/POST /api/courses`, `DELETE /api/courses/:courseId`, `POST /api/enrollments`, `GET /api/enrollments?courseId=`.
 Duplicates return 409, validation errors 400, missing records 404. Deleting a student or course also deletes its enrollments.
-# CIS3339-Homework-Assignment-1-
