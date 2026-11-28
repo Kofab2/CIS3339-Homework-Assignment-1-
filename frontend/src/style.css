@@ -1,6 +1,6 @@
 :root {
-  --ink: #1b2430; --muted: #5b6676; --paper: #f3f5f2; --card: #ffffff; --line: #d5dad3;
-  --brand: #1f4d3a; --brand-ink: #ffffff; --danger: #a4262c; --ok-bg: #e3f1e8; --err-bg: #fbe6e6;
+  --ink: #1b2430; --muted: #353e4c; --paper: #f1f5f9; --card: #ffffff; --line: #d5dad3;
+  --brand: #1e3a8a; --brand-ink: #ffffff; --danger: #a4262c; --ok-bg: #e3f1e8; --err-bg: #fbe6e6;
   --serif: Georgia, "Times New Roman", serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }

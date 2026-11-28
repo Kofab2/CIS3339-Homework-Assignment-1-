@@ -8,7 +8,7 @@ const links = [
 
 <template>
   <header class="site-header">
-    <p class="brand">Registrar</p>
+    <p class="brand">Class Portal</p>
     <nav aria-label="Main">
       <router-link v-for="l in links" :key="l.to" :to="l.to">{{ l.label }}</router-link>
     </nav>
